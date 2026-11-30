@@ -13,7 +13,7 @@ out as an automatic check (see [How the rules are checked](#how-the-rules-are-ch
 | Branch | `story/<TICKET>`, `bug/<TICKET>` or `hotfix/<TICKET>`, cut from the latest `master` | `story/LM-12345` |
 | PR target | Your PR goes into `dev`. Automation takes the change to `sit` and pre-prod | `story/LM-12345` → `dev` |
 | PR title | `<TICKET>: <summary>`, same ticket as the branch, no environment prefix | `LM-12345: Add export filter for datasets` |
-| PR description | Jira link, what changed and why, how it was tested, impact and rollback | See the [template and example](#pr-description) |
+| PR description | Jira link, what changed and why, how it was tested, impact | See the [template and example](#pr-description) |
 | Commit message | `<TICKET>: <imperative summary>` | `LM-12345: Fix null region in cost query` |
 | Branch history | Only this ticket's commits on top of `master`. Nothing from `dev`, `sit` or another ticket | |
 | Merging into `dev` | **Squash and merge**, then add the squash commit to the ticket's Deployment Instructions (for now) | See [Merging into dev](#merging-into-dev) |
@@ -75,7 +75,7 @@ fix, mark it `pytest.mark.xfail`.
 
 **Title:** `<TICKET>: <imperative summary>`, using the same ticket as the branch. Write the
 summary the way you'd write a commit subject: when the PR is squash-merged into `dev`, the title
-becomes the commit message. Don't add `DEV:`, `SIT:` or `PROD:`: one branch goes to every
+should become the commit message (see [Squash and merge into dev](#merging-into-dev)). Don't add `DEV:`, `SIT:` or `PROD:`: one branch goes to every
 environment, and the target branch already says which one.
 
 ```text
@@ -100,18 +100,17 @@ What this PR changes, and the reason for it. Link related PRs in other repositor
 - Unit and integration tests: added, updated or run
 - SQL: checked against the Master, Dev and SIT dumps, or "No database change"
 
-## Impact and rollback
+## Impact
 - Database changes or migrations:
 - Config, environment variables or secrets:
 - Other services or clients affected:
-- Rollback: how to undo this if it goes wrong
 
 "None" is a valid answer for any line, but don't delete the line.
 ```
 
 Every section maps to something the branching process already asks for: the testing section
-covers the local and SQL checks before the PR, and "Impact and rollback" covers the database,
-configuration, deployment and rollback items in the release readiness checklist.
+covers the local and SQL checks before the PR, and "Impact" covers the database item in the
+release readiness checklist.
 
 A filled-in example:
 
@@ -131,18 +130,19 @@ in fe-ai#412.
 - SQL: new `WHERE region_id = %s` query run against the Master, Dev and SIT dumps; row
   counts match a manual filter
 
-## Impact and rollback
+## Impact
 - Database changes or migrations: new index `idx_dataset_region_id` (migration `0042`)
 - Config, environment variables or secrets: None
 - Other services or clients affected: None; the parameter is optional, so existing callers
   are unchanged
-- Rollback: revert the squash commit; the index can stay, nothing else depends on it
 ```
 
 ### <a name="merging-into-dev"></a>Squash and merge into dev
 
-Merge PRs into `dev` with **Squash and merge**, so each PR lands as a single commit. Keep the
-suggested commit title: it's the PR title, so it already reads `<TICKET>: <summary>`. PRs from a
+Merge PRs into `dev` with **Squash and merge**, so each PR lands as a single commit. Before you
+confirm, check the commit title GitHub suggests and make it match the PR title
+(`<TICKET>: <summary>`). GitHub only suggests the PR title when the PR has more than one commit;
+for a single-commit PR it suggests that commit's message instead. PRs from a
 sub-branch into its ticket branch (e.g. `story/LM-12345-api` → `story/LM-12345`) keep normal
 merge commits.
 
