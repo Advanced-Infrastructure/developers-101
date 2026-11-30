@@ -13,7 +13,7 @@ out as an automatic check (see [How the rules are checked](#how-the-rules-are-ch
 | Branch | `story/<TICKET>`, `bug/<TICKET>` or `hotfix/<TICKET>`, cut from the latest `master` | `story/LM-12345` |
 | PR target | Your PR goes into `dev`. Automation takes the change to `sit` and pre-prod | `story/LM-12345` → `dev` |
 | PR title | `<TICKET>: <summary>`, same ticket as the branch, no environment prefix | `LM-12345: Add export filter for datasets` |
-| PR description | Jira link, what changed and why, how it was tested, impact | See the [template](#pr-description) |
+| PR description | Jira link, what changed and why, how it was tested, impact | See the [template and example](#pr-description) |
 | Commit message | `<TICKET>: <imperative summary>` | `LM-12345: Fix null region in cost query` |
 | Branch history | Only this ticket's commits on top of `master`. Nothing from `dev`, `sit` or another ticket | |
 | Merging into `dev` | **Squash and merge**, then add the squash commit to the ticket's Deployment Instructions (for now) | See [Merging into dev](#merging-into-dev) |
@@ -73,31 +73,76 @@ fix, mark it `pytest.mark.xfail`.
 
 ### <a name="pr-name-rule"></a><a name="pr-description"></a>Title and describe the PR properly
 
-**Title:** `<TICKET>: <summary>`, using the same ticket as the branch. Don't add `DEV:`, `SIT:`
-or `PROD:`: one branch goes to every environment, and the target branch already says which one.
+**Title:** `<TICKET>: <imperative summary>`, using the same ticket as the branch. Write the
+summary the way you'd write a commit subject: when the PR is squash-merged into `dev`, the title
+should become the commit message (see [Squash and merge into dev](#merging-into-dev)). Don't add `DEV:`, `SIT:` or `PROD:`: one branch goes to every
+environment, and the target branch already says which one.
 
-**Description:** use this template. Keep it short, but don't leave anything out.
+```text
+LM-12345: Add export filter for datasets          ✓
+DEV: LM-12345: Add export filter for datasets     ✗ environment prefix
+LM-12345: Added export filter for datasets        ✗ past tense
+story/LM-12345                                    ✗ branch name, no summary
+LM-12346: Add export filter for datasets          ✗ ticket doesn't match branch story/LM-12345
+```
+
+**Description:** use this template. Keep it short, but fill in every section.
 
 ```markdown
 ## Jira
 https://aitl.atlassian.net/browse/LM-12345
 
 ## What and why
-What this PR changes, and the reason for it.
+What this PR changes, and the reason for it. Link related PRs in other repositories.
 
 ## How it was tested
-Local run (LocalStack, local DBs), unit and integration tests, SQL checked against the
-master/dev/SIT dumps where the database is touched.
+- Local run (LocalStack, local DBs): what you ran and checked
+- Unit and integration tests: added, updated or run
+- SQL: checked against the Master, Dev and SIT dumps, or "No database change"
 
 ## Impact
-Database changes or migrations, config or environment variables, deployment steps,
-other services affected. "None" is a valid answer.
+- Database changes or migrations:
+- Config, environment variables or secrets:
+- Other services or clients affected:
+
+"None" is a valid answer for any line, but don't delete the line.
+```
+
+Every section maps to something the branching process already asks for: the testing section
+covers the local and SQL checks before the PR, and "Impact" covers the database item in the
+release readiness checklist.
+
+A filled-in example:
+
+```markdown
+## Jira
+https://aitl.atlassian.net/browse/LM-12345
+
+## What and why
+Adds an optional `region` filter to `GET /datasets/export`. Users exporting for a single
+region currently download the whole dataset and filter it in Excel. The frontend change is
+in fe-ai#412.
+
+## How it was tested
+- Local run (LocalStack, local DBs): exported with and without `region`, and with an
+  unknown region (returns 400)
+- Unit and integration tests: added `test_export_region_filter.py`; existing export tests pass
+- SQL: new `WHERE region_id = %s` query run against the Master, Dev and SIT dumps; row
+  counts match a manual filter
+
+## Impact
+- Database changes or migrations: new index `idx_dataset_region_id` (migration `0042`)
+- Config, environment variables or secrets: None
+- Other services or clients affected: None; the parameter is optional, so existing callers
+  are unchanged
 ```
 
 ### <a name="merging-into-dev"></a>Squash and merge into dev
 
-Merge PRs into `dev` with **Squash and merge**, so each PR lands as a single commit. Keep the
-suggested commit title: it's the PR title, so it already reads `<TICKET>: <summary>`. PRs from a
+Merge PRs into `dev` with **Squash and merge**, so each PR lands as a single commit. Before you
+confirm, check the commit title GitHub suggests and make it match the PR title
+(`<TICKET>: <summary>`). GitHub only suggests the PR title when the PR has more than one commit;
+for a single-commit PR it suggests that commit's message instead. PRs from a
 sub-branch into its ticket branch (e.g. `story/LM-12345-api` → `story/LM-12345`) keep normal
 merge commits.
 
@@ -155,6 +200,15 @@ Say what changed since the last review, so the reviewer doesn't reread everythin
 - **Once the branch has been merged into `dev`:** don't rewrite history (no rebase, amend or
   force-push), because that causes duplicate commits and false conflicts on the next PR. Add new
   commits, and tell the reviewer which commit to review from.
+
+For example:
+
+```text
+Ready for another look. Changes since your last review (from commit a1b2c3d):
+- Moved the region lookup into `get_region_id()`, as suggested
+- Return 400 instead of 500 for an unknown region; added a test for it
+- Not changed: kept the filter optional, since existing callers don't send it (see thread above)
+```
 
 ## <a name="ensure-you-can-be-identified"></a>Ensure you can be identified from your GitHub account
 
