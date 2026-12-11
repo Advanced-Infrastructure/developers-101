@@ -140,13 +140,23 @@ commits from `dev` or `sit` that aren't in `master` will fail it.
 If a feature fails SIT and has to come out (not just be fixed), revert it through a PR. Never push
 to `sit`, and never force-push.
 
-1. Find the ticket's commit(s) on `sit`. They have different SHAs from `dev`, because automation
-   cherry-picks them: `git log origin/sit --oneline --grep LM-12345`
-2. Check that nothing later on `sit` depends on it:
+1. In Jira, move the ticket back (e.g. to **Rework Required**) so it isn't selected for the
+   release. Automation only picks up tickets in SIT-Release.
+2. Find what to revert on `sit`. Don't search for the ticket key in commit messages: cherry-picked
+   commits keep their original subject, which may name a different ticket. Use either:
+
+   ```bash
+   # the automation merge for the ticket (revert this one with -m 1)
+   git log origin/sit --merges --oneline --grep "promote/sit/.*/LM-12345"
+   # or the commit itself, by the dev SHA in the Deployment Instructions (automation uses -x)
+   git log origin/sit --oneline --grep "cherry picked from commit <dev sha>"
+   ```
+3. Check that nothing later on `sit` depends on it:
    `git log --oneline <sha>..origin/sit -- <files it changed>`. If another ticket builds on it,
    stop and ask the repository owner.
-3. Revert on a disposable branch cut from `sit`. This is the only case where a branch is cut
-   from `sit`:
+4. Revert on a disposable branch cut from `sit`. This is the only case where a branch is cut
+   from `sit`. If an old `-sit-promotion` branch for the ticket still exists, delete it first
+   (they're thrown away after merge):
 
    ```bash
    git fetch origin
@@ -156,9 +166,9 @@ to `sit`, and never force-push.
    ```
 
    Open the PR into `sit`. The repository owner approves it, and QA is told.
-4. In Jira, remove the commit from the Deployment Instructions (or move the ticket back), so
-   automation doesn't pick it up again and it isn't selected for the release.
-5. Leave `dev` as it is, unless the feature is dropped completely. To bring it back to `sit`
+5. Remove the commit from the ticket's Deployment Instructions, so automation doesn't pick it up
+   again when the ticket next moves to SIT-Release.
+6. Leave `dev` as it is, unless the feature is dropped completely. To bring it back to `sit`
    later, add the commit to the Deployment Instructions again.
 
 If the revert conflicts, or you're not sure what depends on it, ask DevOps. Don't force it.
@@ -195,7 +205,7 @@ git log --oneline --no-merges origin/master..origin/sit | grep -vE '[A-Z][A-Z0-9
 | Check finds | What it usually means | What to do |
 | --- | --- | --- |
 | A ticket on `sit` but not on `dev` | It was promoted under another ticket's Deployment Instructions, or it was reverted on `dev` only | Check the ticket's Deployment Instructions. If it shouldn't be on `sit`, [revert it](#reverting-a-feature-from-sit) |
-| A change in `master` missing from `dev` or `sit` | A hotfix that wasn't back-propagated | The developer on the incident raises the back-propagation PRs (see [Incidents](#incidents)) |
+| A change in `master` missing from `dev` or `sit` | A hotfix that wasn't back-propagated, or a false alarm: `--cherry-pick` compares patches, so a commit whose conflict was resolved differently shows as missing. Check the diff before acting | The developer on the incident raises the back-propagation PRs (see [Incidents](#incidents)) |
 | A commit with no ticket key | Untraceable work (GitHub's "Apply suggestion" commits are fine) | Find the author and link it to a ticket, or revert it |
 
 Tickets on `dev` but not yet on `sit` are normal: they're still in development.
